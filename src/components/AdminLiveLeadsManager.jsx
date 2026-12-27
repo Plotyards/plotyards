@@ -76,7 +76,7 @@ const BUDGET_PRESETS = [
   'Above ₹5 Crore'
 ];
 
-export default function AdminLiveLeadsManager() {
+export default function AdminLiveLeadsManager({ onImport }) {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -274,6 +274,12 @@ export default function AdminLiveLeadsManager() {
           <span>Post Premium Lead</span>
         </button>
       </div>
+
+      {onImport && (
+        <button type="button" onClick={onImport} className="rounded-xl border border-primary/20 px-4 py-3 text-sm font-bold text-primary hover:bg-rose-50">
+          Import Excel or PDF into a realtor’s CRM
+        </button>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -276,7 +276,7 @@ const Home = () => {
   const liveBuilderProperties = realProperties.filter((p) => p.isDeveloperListing);
   const displayBuilderProperties = liveBuilderProperties.length > 0
     ? liveBuilderProperties.slice(0, 6)
-    : defaultBuilderProjects;
+    : canShowDemoProperties ? defaultBuilderProjects : [];
 
   const handleSeeAllClick = () => {
     const category = featuredCategories.find((item) => item.name === activeFeaturedCategory) || {};
@@ -925,6 +925,7 @@ const Home = () => {
       </section>
 
       {/* Builder Projects Spotlight Section */}
+      {displayBuilderProperties.length > 0 && (
       <section id="builder" className="px-6 py-9 md:py-12 lg:px-12 max-w-[1400px] mx-auto scroll-mt-20">
         <div className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
@@ -962,6 +963,7 @@ const Home = () => {
           })}
         </div>
       </section>
+      )}
 
       {/* Trust Section */}
       <section className="bg-secondary text-white py-12 mt-12">

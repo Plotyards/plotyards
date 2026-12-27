@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import DropdownSelect from '../components/DropdownSelect';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/auth';
+import { canPostBuilderProject } from '../utils/propertyAdapter';
 
 const DEFAULT_KEY_LANDMARKS_PRESET = [
   {
@@ -194,7 +195,9 @@ const PostProperty = () => {
   const { user, isAdmin } = useAuth();
   const editId = searchParams.get('edit');
   const brokerApproved = isAdmin || user?.brokerStatus === 'approved';
-  const [form, setForm] = useState({
+  const [editOwner, setEditOwner] = useState(null);
+  const showBuilderOptions = canPostBuilderProject(user) && (!editId || canPostBuilderProject(editOwner));
+  const [fields, setForm] = useState({
     title: '',
     description: '',
     state: '',
@@ -209,7 +212,7 @@ const PostProperty = () => {
     approvalType: 'RERA Registered',
     reraApproved: true,
     documentsVerified: [],
-    isDeveloperListing: searchParams.get('type') === 'builder',
+    isDeveloperListing: !editId && searchParams.get('type') === 'builder',
     builderName: '',
     aboutBuilder: '',
     builderPhone: '',
@@ -220,6 +223,7 @@ const PostProperty = () => {
     brochureUrl: '',
     sitePlanUrl: ''
   });
+  const form = { ...fields, isDeveloperListing: showBuilderOptions && fields.isDeveloperListing };
   const [keyLandmarks, setKeyLandmarks] = useState([]);
   const [sitePlanUploading, setSitePlanUploading] = useState(false);
   const sitePlanInputRef = useRef(null);
@@ -450,6 +454,7 @@ const PostProperty = () => {
         const data = await apiRequest(`/properties/${editId}`);
         const prop = data.property;
         if (prop) {
+          setEditOwner(prop.broker);
           setForm({
             title: prop.title || '',
             description: prop.description || '',
@@ -902,6 +907,7 @@ const PostProperty = () => {
           {status && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-700">{status}</p>}
 
           {/* Listing Category Selector: Realtor vs Builder */}
+          {showBuilderOptions && (
           <div className="rounded-2xl border border-gray-200 bg-gray-50/80 p-3.5">
             <div className="flex items-center justify-between mb-2.5 px-1">
               <label className="text-xs font-black uppercase tracking-wider text-muted">
@@ -943,6 +949,7 @@ const PostProperty = () => {
                 : 'Realtors ke liye images upload karne ka option uplabdh hai.'}
             </p>
           </div>
+          )}
 
           <div>
             <label className="block text-sm font-bold text-text mb-1">Listing title</label>
@@ -1352,6 +1359,7 @@ const PostProperty = () => {
           </div>
 
           {/* Builder / Developer Project Feature Box */}
+          {showBuilderOptions && (
           <div className="rounded-2xl border-2 border-primary/20 bg-primary/[0.03] p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -1450,6 +1458,7 @@ const PostProperty = () => {
               </div>
             )}
           </div>
+          )}
           <div className="grid gap-4 md:grid-cols-3">
             <div>
               <label className="block text-sm font-bold text-text mb-1">State</label>

@@ -19,7 +19,7 @@ export default function Builder() {
 
   useEffect(() => {
     let isMounted = true;
-    apiRequest('/properties?limit=100')
+    apiRequest('/properties?isDeveloperListing=true&limit=100')
       .then((data) => {
         if (isMounted && data && Array.isArray(data.properties)) {
           const adapted = adaptProperties(data.properties);

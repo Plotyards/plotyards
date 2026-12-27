@@ -100,6 +100,16 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState((typeof window !== 'undefined' ? window.history.state?.tab : null) || 'overview');
   const [properties, setProperties] = useState([]);
   const [inquiries, setInquiries] = useState([]);
+  const [leadSearch, setLeadSearch] = useState('');
+  const [leadPage, setLeadPage] = useState(1);
+  const viewingLeads = activeTab === 'leads';
+  const searchTerm = leadSearch.trim().toLowerCase();
+  const matchingLeads = inquiries.filter(lead => !searchTerm ||
+    [lead.name, lead.phone, lead.email, lead.requirement, lead.message, lead.status]
+      .some(value => value?.toLowerCase().includes(searchTerm)));
+  const leadPages = Math.max(1, Math.ceil(matchingLeads.length / 20));
+  const currentLeadPage = Math.min(leadPage, leadPages);
+  const visibleLeads = matchingLeads.slice((currentLeadPage - 1) * 20, currentLeadPage * 20);
   const [favourites, setFavourites] = useState([]);
   const [historyItems, setHistoryItems] = useState([]);
   const [popup, setPopup] = useState(null);
@@ -135,14 +145,26 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
+    if (!isBroker) return;
+    let cancelled = false;
+    const refreshLeads = async () => {
+      try {
+        const data = await apiRequest('/inquiries/mine');
+        if (!cancelled) setInquiries(data.inquiries);
+      } catch {
+        // Keep the current list on a transient network failure.
+      }
+    };
+    refreshLeads();
+    const timer = viewingLeads && setInterval(refreshLeads, 30000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [isBroker, user?._id, user?.id, user?.brokerProfile?.subscriptionPlan, viewingLeads]);
+
+  useEffect(() => {
     if (isBroker) {
       apiRequest('/properties/mine')
         .then((data) => setProperties(adaptProperties(data.properties)))
         .catch(() => setProperties([]));
-
-      apiRequest('/inquiries/mine')
-        .then((data) => setInquiries(data.inquiries))
-        .catch(() => setInquiries([]));
 
       apiRequest('/service/subscriptions/me')
         .then((data) => {
@@ -378,23 +400,24 @@ const Dashboard = () => {
       'Date'
     ];
 
+    // Prevent imported text from being evaluated as an Excel formula.
+    const csvCell = text => '"' + String(text || 'N/A').replace(/^(\s*[=+@-])/, "'$1").replace(/"/g, '""') + '"';
     const rows = inquiries.map((lead, index) => {
       const propertyLocation = lead.property?.location
         ? [lead.property.location.locality, lead.property.location.city].filter(Boolean).join(', ')
         : 'N/A';
       const dateStr = lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-IN') : 'N/A';
       const formattedPhone = lead.phone ? formatPhoneForDisplay(lead.phone) : 'N/A';
-      const phoneCell = lead.phone ? `="${formattedPhone.replace(/"/g, '""')}"` : '"N/A"';
 
       return [
         index + 1,
-        `"${(lead.name || 'N/A').replace(/"/g, '""')}"`,
-        phoneCell,
-        `"${(lead.email || 'N/A').replace(/"/g, '""')}"`,
+        csvCell(lead.name),
+        csvCell(formattedPhone),
+        csvCell(lead.email),
         `"${(lead.property?.title || 'N/A').replace(/"/g, '""')}"`,
         `"${propertyLocation.replace(/"/g, '""')}"`,
         `"${(lead.property?.price?.label || 'N/A').replace(/"/g, '""')}"`,
-        `"${(lead.message || 'N/A').replace(/"/g, '""')}"`,
+        csvCell(lead.message || lead.requirement),
         `"${(lead.status || 'new').replace(/"/g, '""')}"`,
         `"${dateStr}"`
       ];
@@ -414,7 +437,8 @@ const Dashboard = () => {
   const propertyViews = properties.reduce((sum, item) => sum + (Number(item.viewsCount) || 0), 0);
   const profileViews = propertyViews + (Number(user?.brokerProfile?.profileViews) || 0);
   const activeListings = properties.filter((item) => item.status !== 'sold').length;
-  const avgCtr = profileViews ? `${((inquiries.length / profileViews) * 100).toFixed(1)}%` : '0%';
+  const organicInquiries = inquiries.filter(lead => !lead.assignedBy).length;
+  const avgCtr = profileViews ? `${((organicInquiries / profileViews) * 100).toFixed(1)}%` : '0%';
 
   const brokerStats = [
     [BarChart3, 'Profile Views', profileViews, 'from-primary/15 to-rose-50 text-primary'],
@@ -856,7 +880,7 @@ const Dashboard = () => {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-2xl font-extrabold text-text">Leads</h2>
-                      <p className="text-sm font-medium text-muted">Buyer inquiries grouped with the property they came from.</p>
+                      <p className="text-sm font-medium text-muted">Buyer inquiries and leads assigned by Plotyards.</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="w-fit rounded-full bg-primary/10 px-3.5 py-1.5 text-xs font-extrabold text-primary">
@@ -874,8 +898,19 @@ const Dashboard = () => {
                     </div>
                   </div>
 
+                  <input type="search" aria-label="Search leads" placeholder="Search by name, phone, email or status"
+                    value={leadSearch} onChange={e => { setLeadSearch(e.target.value); setLeadPage(1); }}
+                    className="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm" />
+                  {leadPages > 1 && (
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <button disabled={currentLeadPage === 1} className="p-2 text-primary disabled:opacity-40" onClick={() => setLeadPage(currentLeadPage - 1)}>Previous</button>
+                      Page {currentLeadPage} of {leadPages}
+                      <button disabled={currentLeadPage === leadPages} className="p-2 text-primary disabled:opacity-40" onClick={() => setLeadPage(currentLeadPage + 1)}>Next</button>
+                    </div>
+                  )}
+                  {inquiries.length > 0 && !matchingLeads.length && <p>No matching leads.</p>}
                   <div className="grid gap-4">
-                    {inquiries.map((lead) => {
+                    {visibleLeads.map((lead) => {
                       const propertyLocation = lead.property?.location
                         ? [lead.property.location.locality, lead.property.location.city].filter(Boolean).join(', ')
                         : '';
@@ -965,13 +1000,13 @@ const Dashboard = () => {
                                 </div>
                               </Link>
                             ) : (
-                              <p className="text-sm font-bold text-muted">Property details unavailable</p>
+                              <p className="text-sm font-bold text-muted">{lead.assignedBy ? 'Assigned by Plotyards' : 'Direct realtor inquiry'}</p>
                             )}
                           </div>
 
                           <div className="mt-4 flex items-start gap-2 rounded-xl bg-surface px-4 py-3 text-sm font-medium leading-6 text-muted">
                             <MessageCircle size={16} className="mt-1 flex-shrink-0 text-primary" />
-                            <p>{lead.message || 'Interested in property'}</p>
+                            <p>{[lead.requirement, lead.message].filter(Boolean).join(' · ') || (lead.assignedBy ? 'Buyer contact' : 'Interested in property')}</p>
                           </div>
                         </article>
                       );

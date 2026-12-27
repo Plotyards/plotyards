@@ -31,8 +31,17 @@ export const getPropertyTypeLabel = (type = '') => PROPERTY_TYPE_LABELS[normaliz
 
 export const propertyTypeToApiValue = normalizePropertyType;
 
+// Developer accounts register under the broker role with a developer profile.
+export const canPostBuilderProject = (owner) =>
+  owner?.role === 'admin' || owner?.role === 'developer' ||
+  (owner?.role === 'broker' && owner.brokerProfile?.companyType === 'developer');
+
+export const isBuilderProject = (property) =>
+  property?.isDeveloperListing === true && canPostBuilderProject(property.broker);
+
 export const adaptProperty = (property) => {
   if (!property) return null;
+  const isDeveloperListing = isBuilderProject(property);
   const rawVideos = Array.isArray(property.videos) 
     ? property.videos 
     : (property.videoUrl ? [{ url: property.videoUrl, title: 'Video Tour' }] : (property.video ? [{ url: property.video, title: 'Video Tour' }] : []));
@@ -167,24 +176,9 @@ export const adaptProperty = (property) => {
     videoCount,
     availableSizes,
     plotSizes: availableSizes.map(s => `${s.size} ${s.unit || 'Sq. Yrd'}`),
-    isDeveloperAccount: Boolean(
-      property.isDeveloperListing ||
-      broker?.companyType === 'developer' ||
-      broker?.brokerProfile?.companyType === 'developer' ||
-      broker?.role === 'developer'
-    ),
-    isDeveloperListing: Boolean(
-      property.isDeveloperListing ||
-      broker?.companyType === 'developer' ||
-      broker?.brokerProfile?.companyType === 'developer' ||
-      broker?.role === 'developer'
-    ),
-    builderName: (
-      property.isDeveloperListing ||
-      broker?.companyType === 'developer' ||
-      broker?.brokerProfile?.companyType === 'developer' ||
-      broker?.role === 'developer'
-    ) ? (property.builderName || broker?.brokerProfile?.companyName || broker?.name || '') : '',
+    isDeveloperAccount: isDeveloperListing,
+    isDeveloperListing,
+    builderName: isDeveloperListing ? (property.builderName || broker?.brokerProfile?.companyName || broker?.name || '') : '',
     aboutBuilder: property.aboutBuilder || '',
     brochureUrl: property.brochureUrl || '',
     sitePlanUrl: property.sitePlanUrl || property.sitePlan || '',

@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import { DEFAULT_TOP_CITIES } from '../data/topCities';
 import { apiRequest } from '../lib/api';
+import { canPostBuilderProject, isBuilderProject } from '../utils/propertyAdapter';
 import BlogManager from '../components/BlogManager';
 import AdminLiveLeadsManager from '../components/AdminLiveLeadsManager';
+import LeadImport from '../components/LeadImport';
 import { formatPhoneForDisplay } from '../utils/phoneUtils';
 import { buildPhoneticIndex, searchPropertiesPhonetic } from '../utils/phoneticSearch';
 
@@ -203,7 +205,9 @@ const AdminPanel = () => {
     setPendingBrokers(pendingBrokersData.brokers);
     setAnnouncement(announcementData.announcement || { title: '', message: '', isActive: true });
     setAnnouncementHistory(announcementData.announcements || []);
-    setFeatureProperties(featurePropertiesData.properties);
+    setFeatureProperties(featurePropertiesData.properties.map((property) => ({
+      ...property, isDeveloperListing: isBuilderProject(property)
+    })));
     setTopCities(topCitiesData.topCities?.length ? topCitiesData.topCities : DEFAULT_TOP_CITIES);
   };
 
@@ -641,6 +645,7 @@ const AdminPanel = () => {
     ['stats', BarChart3, 'Analytics'],
     ['manageBrokers', Users, 'Manage Associate Partners'],
     ['liveLeads', Radio, 'Premium Leads'],
+    ['importLeads', Upload, 'Import CRM Leads'],
     ['properties', Building2, 'Manage Properties'],
     ['builderProjects', Sparkles, 'Builder Projects'],
     ['keyLandmarks', MapPin, 'Key Landmarks & Site Plan'],
@@ -1010,8 +1015,10 @@ const AdminPanel = () => {
                   />
                 </div>
               </div>
+            ) : activeTab === 'importLeads' ? (
+              <LeadImport users={users} />
             ) : activeTab === 'liveLeads' ? (
-              <AdminLiveLeadsManager />
+              <AdminLiveLeadsManager onImport={() => setActiveTab('importLeads')} />
             ) : activeTab === 'properties' ? (
               <div className="grid gap-5">
                 <div>
@@ -1060,6 +1067,7 @@ const AdminPanel = () => {
                             </td>
                             <td className="px-4 py-4 text-right align-top">
                               <div className="flex flex-wrap justify-end gap-2">
+                                {canPostBuilderProject(property.broker) && (
                                 <button
                                   type="button"
                                   onClick={() => toggleDeveloperProperty(property)}
@@ -1069,6 +1077,7 @@ const AdminPanel = () => {
                                   <Building2 size={13} />
                                   {property.isDeveloperListing ? 'Builder Active' : '+ Builder'}
                                 </button>
+                                )}
                                 {property.status !== 'sold' && (
                                   <button
                                     type="button"
